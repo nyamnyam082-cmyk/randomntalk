@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>randoMN chat</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+*{box-sizing:border-box;margin:0}
+:root{--bg:#f5f5f5;--card:#fff;--ink:#111;--sub:#777;--line:#e2e2e2}
+html,body{height:100%}
+body{font-family:'Pretendard Variable',Pretendard,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+.screen{display:none;max-width:480px;margin:0 auto;min-height:100%;padding:24px 18px calc(24px + env(safe-area-inset-bottom))}
+.screen.on{display:block}
+.hd{text-align:center}
+#home h1{font-size:25px}
+h1{font-size:22px;font-weight:800;margin-bottom:4px}
+.desc{color:var(--sub);font-size:14px;margin-bottom:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:14px}
+.card h2{font-size:15px;font-weight:700;margin-bottom:2px}
+.card small{display:block;color:var(--sub);font-size:12px;margin-bottom:12px}
+.lbl{font-size:13px;font-weight:600;margin:12px 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:9px 15px;font:inherit;font-size:14px;cursor:pointer}
+.chip.sel{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn{width:100%;border:0;border-radius:14px;padding:16px;font:inherit;font-size:16px;font-weight:700;background:var(--ink);color:#fff;cursor:pointer}
+.btn:disabled{background:#ccc;cursor:not-allowed}
+.btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+/* 대기 */
+#wait{text-align:center;padding-top:30vh}
+.spin{width:36px;height:36px;border:3px solid var(--line);border-top-color:var(--ink);border-radius:50%;margin:0 auto 18px;animation:s 1s linear infinite}
+@keyframes s{to{transform:rotate(360deg)}}
+/* 채팅 */
+#chat{padding:0;height:100dvh;display:none;flex-direction:column;background:#fff}
+#chat.on{display:flex}
+.top{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--line);font-weight:700}
+.leave{border:1px solid var(--ink);background:#fff;border-radius:999px;padding:7px 14px;font:inherit;font-size:13px;cursor:pointer}
+#msgs{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:8px;background:var(--bg)}
+.m{max-width:75%;padding:10px 14px;border-radius:16px;font-size:15px;line-height:1.45;word-break:break-word;white-space:pre-wrap}
+.m.me{align-self:flex-end;background:var(--ink);color:#fff;border-bottom-right-radius:4px}
+.m.you{align-self:flex-start;background:#fff;border:1px solid var(--line);border-bottom-left-radius:4px}
+#typ{height:22px;padding:0 16px;font-size:12px;color:var(--sub);background:var(--bg)}
+.bar{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:#fff}
+.bar input{flex:1;border:1px solid var(--line);border-radius:999px;padding:12px 16px;font:inherit;font-size:15px;outline:0}
+.bar input:focus{border-color:var(--ink)}
+.bar button{border:0;border-radius:999px;padding:0 18px;background:var(--ink);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+/* 모달 */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;padding:24px;z-index:9}
+.modal.on{display:flex}
+.box{background:#fff;border-radius:20px;padding:26px 22px 20px;width:100%;max-width:320px;text-align:center}
+.box p{font-size:16px;font-weight:600;margin-bottom:18px;line-height:1.5}
+</style>
+</head>
+<body>
+
+<!-- 1. 조건 선택 -->
+<main class="screen on" id="home">
+  <h1 class="hd">randoMN chat</h1>
+  <p class="desc hd">운명의 상대를 만나 보세요.</p>
+
+  <section class="card">
+    <h2>내 정보</h2><small>각 1개씩 선택</small>
+    <div class="lbl">나이</div><div class="chips" data-k="myAge" data-multi="0"></div>
+    <div class="lbl">성향</div><div class="chips" data-k="myType" data-multi="0"></div>
+  </section>
+
+  <section class="card">
+    <h2>원하는 상대</h2><small>복수 선택 가능 (각 1개 이상)</small>
+    <div class="lbl">나이</div><div class="chips" data-k="wantAge" data-multi="1"></div>
+    <div class="lbl">성향</div><div class="chips" data-k="wantType" data-multi="1"></div>
+  </section>
+
+  <button class="btn" id="go" disabled>매칭 연결</button>
+</main>
+
+<!-- 2. 대기 -->
+<main class="screen" id="wait">
+  <div class="spin"></div>
+  <h1>상대를 찾는 중이에요</h1>
+  <p class="desc">조건이 맞는 분이 나타나면 바로 연결돼요.</p>
+  <button class="btn ghost" id="cancel" style="max-width:200px">취소</button>
+</main>
+
+<!-- 3. 채팅 -->
+<main class="screen" id="chat">
+  <div class="top"><span>익명 채팅</span><button class="leave" id="leave">대화 나가기</button></div>
+  <div id="msgs"></div>
+  <div id="typ"></div>
+  <div class="bar"><input id="inp" placeholder="메시지를 입력하세요" autocomplete="off" maxlength="500"><button id="send">전송</button></div>
+</main>
+
+<div class="modal" id="modal"><div class="box"><p id="mtxt"></p><button class="btn" id="mok">확인</button></div></div>
+
+<script>
+const AGES=["20대 초반","20대 중반","20대 후반","30대 초반"], TYPES=["탑/부치","무성향","바텀/펨"];
+const $=id=>document.getElementById(id);
+const sel={myAge:null,myType:null,wantAge:new Set(),wantType:new Set()};
+document.querySelectorAll(".chips").forEach(box=>{
+  const k=box.dataset.k, multi=box.dataset.multi==="1", list=k.endsWith("Age")?AGES:TYPES;
+  list.forEach(v=>{
+    const b=document.createElement("button");b.className="chip";b.textContent=v;
+    b.onclick=()=>{
+      if(multi){sel[k].has(v)?sel[k].delete(v):sel[k].add(v);b.classList.toggle("sel")}
+      else{sel[k]=v;box.querySelectorAll(".chip").forEach(c=>c.classList.toggle("sel",c===b))}
+      $("go").disabled=!(sel.myAge&&sel.myType&&sel.wantAge.size&&sel.wantType.size);
+    };
+    box.appendChild(b);
+  });
+});
+
+const show=id=>document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("on",s.id===id));
+const alertModal=(t,cb)=>{$("mtxt").textContent=t;$("modal").classList.add("on");$("mok").onclick=()=>{$("modal").classList.remove("on");cb&&cb()}};
+
+</script>
+<script type="module">
+let firebaseConfig,initializeApp,getDatabase,ref,set,get,push,remove,onValue,onChildAdded,onDisconnect,runTransaction,serverTimestamp;
+try{
+  ({firebaseConfig}=await import("./firebase-config.js"));
+  ({initializeApp}=await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"));
+  ({getDatabase,ref,set,get,push,remove,onValue,onChildAdded,onDisconnect,runTransaction,serverTimestamp}=await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js"));
+}catch(e){
+  console.error(e);
+  $("go").onclick=()=>alertModal("Firebase를 불러오지 못했어요. 배포한 주소(Netlify)에서 열고, firebase-config.js 설정을 확인해 주세요.");
+}
+const db=getDatabase(initializeApp(firebaseConfig));
+const me=Math.random().toString(36).slice(2,10)+Date.now().toString(36);
+let st={unsubs:[],roomId:null,myEntry:null,typTimer:null,busy:false};
+const cleanListeners=()=>{st.unsubs.forEach(f=>f());st.unsubs=[]};
+
+// 쌍방 조건 일치
+const fits=(a,b)=>a.want.ages.includes(b.my.age)&&a.want.types.includes(b.my.type)&&
+                  b.want.ages.includes(a.my.age)&&b.want.types.includes(a.my.type);
+const older=(a,b)=>a.ts<b.ts||(a.ts===b.ts&&a.id<b.id);
+
+// ---------- 매칭 ----------
+$("go").onclick=async()=>{
+  show("wait");
+  const qRef=ref(db,"queue/"+me);
+  st.myEntry={id:me,ts:Date.now(),my:{age:sel.myAge,type:sel.myType},want:{ages:[...sel.wantAge],types:[...sel.wantType]}};
+  await set(qRef,st.myEntry);
+  onDisconnect(qRef).remove();
+  // 상대(나중에 온 사람)가 나를 잡아 방을 만들면 알림 수신
+  st.unsubs.push(onValue(ref(db,"matches/"+me),s=>{if(s.exists())enterRoom(s.val())}));
+  // 대기열 감시: 나보다 먼저 온 호환 상대를 내가 잡는다 (중복 매칭 방지 규칙)
+  st.unsubs.push(onValue(ref(db,"queue"),async s=>{
+    if(st.busy||st.roomId||!st.myEntry)return;
+    const cands=Object.values(s.val()||{}).filter(c=>c.id!==me&&older(c,st.myEntry)&&fits(st.myEntry,c)).sort((a,b)=>a.ts-b.ts);
+    if(!cands.length)return;
+    st.busy=true;
+    try{
+      // 1) 내 자리를 먼저 확보 (이미 누가 나를 잡았다면 중단)
+      const mine=await runTransaction(qRef,v=>v?null:undefined);
+      if(!mine.committed)return;
+      for(const c of cands){
+        const r=await runTransaction(ref(db,"queue/"+c.id),v=>v?null:undefined);
+        if(r.committed){
+          const roomId=push(ref(db,"rooms")).key;
+          await set(ref(db,"rooms/"+roomId+"/members"),{[me]:true,[c.id]:true});
+          await set(ref(db,"matches/"+c.id),roomId);
+          st.myEntry=null;enterRoom(roomId);return;
+        }
+      }
+      await set(qRef,st.myEntry); // 실패 시 대기열 복귀
+      onDisconnect(qRef).remove();
+    }finally{st.busy=false}
+  }));
+};
+$("cancel").onclick=async()=>{const q=ref(db,"queue/"+me);cleanListeners();st.myEntry=null;await remove(q);onDisconnect(q).cancel();show("home")};
+
+// ---------- 채팅 ----------
+async function enterRoom(roomId){
+  if(st.roomId)return;
+  cleanListeners();st.roomId=roomId;st.myEntry=null;
+  remove(ref(db,"matches/"+me));
+  const room=ref(db,"rooms/"+roomId);
+  onDisconnect(room).remove();           // 탭 닫기/이탈 시 방 즉시 삭제
+  $("msgs").innerHTML="";$("typ").textContent="";$("inp").value="";
+  show("chat");$("inp").focus();
+
+  st.unsubs.push(onChildAdded(ref(db,`rooms/${roomId}/messages`),s=>{
+    const m=s.val(),d=document.createElement("div");
+    d.className="m "+(m.from===me?"me":"you");d.textContent=m.text;
+    $("msgs").appendChild(d);$("msgs").scrollTop=$("msgs").scrollHeight;
+  }));
+  st.unsubs.push(onValue(ref(db,`rooms/${roomId}/typing`),s=>{
+    const t=s.val()||{};$("typ").textContent=Object.keys(t).some(k=>k!==me&&t[k])?"상대방이 입력 중이에요.":"";
+  }));
+  // 방이 사라지면(상대가 나감) 종료 안내
+  st.unsubs.push(onValue(ref(db,`rooms/${roomId}/members`),s=>{if(!s.exists())ended("대화가 종료되었어요.")}));
+}
+function ended(msg){
+  if(!st.roomId)return;
+  cleanListeners();clearTimeout(st.typTimer);st.roomId=null;
+  alertModal(msg,()=>show("home"));
+}
+async function leave(){
+  const id=st.roomId;if(!id)return;
+  cleanListeners();clearTimeout(st.typTimer);st.roomId=null;
+  await remove(ref(db,"rooms/"+id));
+  show("home");
+}
+$("leave").onclick=leave;
+
+async function sendMsg(){
+  const text=$("inp").value.trim();if(!text||!st.roomId)return;
+  $("inp").value="";setTyping(false);
+  await push(ref(db,`rooms/${st.roomId}/messages`),{from:me,text,t:serverTimestamp()});
+}
+function setTyping(v){if(st.roomId)set(ref(db,`rooms/${st.roomId}/typing/${me}`),v||null)}
+$("send").onclick=sendMsg;
+$("inp").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing)sendMsg()});
+$("inp").addEventListener("input",()=>{
+  setTyping(true);clearTimeout(st.typTimer);st.typTimer=setTimeout(()=>setTyping(false),1500);
+});
+addEventListener("pagehide",()=>{if(st.roomId)remove(ref(db,"rooms/"+st.roomId))});
+</script>
+</body>
+</html>
